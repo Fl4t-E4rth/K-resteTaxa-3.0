@@ -23,8 +23,6 @@
       --pink-bright: #f472b6;
       --text: #f8fafc;
       --muted: #cbd5e1;
-      --ok: #10b981;
-      --warn: #f59e0b;
     }
 
     * {
@@ -54,7 +52,7 @@
       gap: 14px;
     }
 
-    .header-card {
+    .header-card, .card {
       background: var(--card);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
@@ -69,7 +67,6 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
     }
 
     .brand {
@@ -112,65 +109,23 @@
       color: #fbcfe8;
     }
 
-    .role-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      background: rgba(10, 14, 30, 0.65);
-      padding: 5px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .tab-btn {
-      border: 0;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      color: var(--muted);
-      background: transparent;
-      transition: all 0.2s ease;
-    }
-
-    .tab-btn.active-passenger {
-      background: linear-gradient(135deg, var(--blue-deep), var(--blue));
-      color: #ffffff;
-      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
-    }
-
-    .tab-btn.active-driver {
-      background: linear-gradient(135deg, #db2777, var(--pink));
-      color: #ffffff;
-      box-shadow: 0 6px 18px rgba(236, 72, 153, 0.45);
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      border-radius: 22px;
-      padding: 18px 20px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-    }
-
     #map {
       width: 100%;
       height: 250px;
       border-radius: 16px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       z-index: 1;
     }
 
     .map-hint {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
       flex-wrap: wrap;
     }
@@ -180,7 +135,7 @@
       color: #fbcfe8;
       border: 1px solid rgba(244, 114, 182, 0.45);
       border-radius: 8px;
-      padding: 4px 10px;
+      padding: 5px 10px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -227,11 +182,6 @@
       cursor: pointer;
       background: linear-gradient(135deg, var(--blue-deep), var(--pink));
       box-shadow: 0 10px 26px rgba(236, 72, 153, 0.35);
-      transition: transform 0.12s ease, opacity 0.2s ease;
-    }
-
-    .call-btn:active {
-      transform: scale(0.99);
     }
 
     .call-btn:disabled {
@@ -305,11 +255,6 @@
       color: #f9a8d4;
     }
 
-    .badge-status.completed {
-      background: rgba(16, 185, 129, 0.22);
-      color: #6ee7b7;
-    }
-
     .ride-addr {
       font-size: 16px;
       font-weight: 700;
@@ -339,32 +284,13 @@
       color: #ffffff;
     }
 
-    .btn-blue {
-      background: linear-gradient(135deg, var(--blue-deep), var(--blue));
-    }
+    .btn-blue { background: linear-gradient(135deg, var(--blue-deep), var(--blue)); }
+    .btn-pink { background: linear-gradient(135deg, #db2777, var(--pink)); }
+    .btn-green { background: #059669; }
+    .btn-ghost { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
 
-    .btn-pink {
-      background: linear-gradient(135deg, #db2777, var(--pink));
-    }
-
-    .btn-green {
-      background: #059669;
-    }
-
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.1);
-      color: #e2e8f0;
-    }
-
-    .empty-msg {
-      color: var(--muted);
-      font-size: 14px;
-      padding: 10px 0;
-    }
-
-    .hidden {
-      display: none;
-    }
+    .empty-msg { color: var(--muted); font-size: 14px; padding: 10px 0; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
@@ -375,23 +301,17 @@
           <span class="brand-dot"></span>
           <h1>KæresteTaxa</h1>
         </div>
-        <div class="role-pill" id="rolePill">Passager-tilstand</div>
-      </div>
-
-      <div class="role-tabs">
-        <button type="button" class="tab-btn" id="btnRolePassenger">Passager</button>
-        <button type="button" class="tab-btn" id="btnRoleDriver">Chauffør</button>
+        <div class="role-pill" id="rolePill">Passager</div>
       </div>
     </div>
 
     <div class="card">
       <div id="map"></div>
       <div class="map-hint">
-        <span id="mapCoords">Klik på kortet for at vælge afhentning eller brug min position</span>
-        <button type="button" class="mini-link-btn" id="btnLocate">Brug min position</button>
+        <span id="mapCoords">Klik på kortet eller brug din position</span>
+        <button type="button" class="mini-link-btn" id="btnLocate">Min position</button>
       </div>
 
-      <!-- PASSAGER-DEL -->
       <div id="passengerSection">
         <form id="passengerForm">
           <label for="pickupInput">Afhentningsadresse</label>
@@ -401,16 +321,15 @@
           <input id="destInput" type="text" placeholder="F.eks. Hjem til Nicolas" />
 
           <label for="noteInput">Besked til chaufføren (valgfrit)</label>
-          <textarea id="noteInput" placeholder="F.eks. Jeg står klar ved indgangen"></textarea>
+          <textarea id="noteInput" placeholder="F.eks. Står klar ved indgangen"></textarea>
 
           <button type="submit" class="call-btn" id="callDriverBtn">Tilkald min chauffør nu</button>
         </form>
         <div id="passengerStatus" class="status-box"></div>
       </div>
 
-      <!-- CHAUFFØR-DEL -->
       <div id="driverSection" class="hidden">
-        <h2 class="section-title">Indgående og aktive ture</h2>
+        <h2 class="section-title">Ture</h2>
         <div id="driverRidesList" class="empty-msg">Indlæser ture...</div>
       </div>
     </div>
@@ -432,9 +351,10 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const WEBHOOK_URL = "https://hook.eu1.make.com/65nyo52f2p7lwr6byzz716j1ocukofjq";
-    const ROLE_STORAGE_KEY = "kaerestetaxa_role";
+    const NTFY_URL = "https://ntfy.sh/kaerestetaxa-nicolas-8492";
+    const DIRECT_NTFY_FALLBACK = true;
+    const ROLE_STORAGE_KEY = "kaerestetaxa_locked_role";
 
-    // Udfyld kun hvis du også vil gemme/læse live ture i Firebase Firestore
     const firebaseConfig = {
       apiKey: "",
       authDomain: "",
@@ -453,7 +373,27 @@
       db = getFirestore(app);
     }
 
-    // Kort med blåt og pink tema
+    // Låst rolle ud fra URL-parameter (?role=driver) og gemt i localStorage uden UI-skifteknapper
+    const params = new URLSearchParams(window.location.search);
+    const urlRole = params.get("role");
+    if (urlRole === "driver" || urlRole === "passenger") {
+      localStorage.setItem(ROLE_STORAGE_KEY, urlRole);
+    } else if (!localStorage.getItem(ROLE_STORAGE_KEY)) {
+      localStorage.setItem(ROLE_STORAGE_KEY, "passenger");
+    }
+    const lockedRole = localStorage.getItem(ROLE_STORAGE_KEY) === "driver" ? "driver" : "passenger";
+    const isDriver = lockedRole === "driver";
+
+    const passengerSection = document.getElementById("passengerSection");
+    const driverSection = document.getElementById("driverSection");
+    const rolePill = document.getElementById("rolePill");
+    const driverRidesList = document.getElementById("driverRidesList");
+
+    rolePill.textContent = isDriver ? "Chauffør" : "Passager";
+    rolePill.classList.toggle("driver", isDriver);
+    passengerSection.classList.toggle("hidden", isDriver);
+    driverSection.classList.toggle("hidden", !isDriver);
+
     const map = L.map("map").setView([55.4904, 9.4721], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap"
@@ -500,10 +440,12 @@
         pickupMarker.setLatLng([lat, lng]);
       }
       document.getElementById("mapCoords").textContent =
-        labelText || `Valgt punkt: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-      const pickupInput = document.getElementById("pickupInput");
-      if (!pickupInput.value.trim()) {
-        pickupInput.value = `Kortpunkt (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        labelText || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      if (!isDriver) {
+        const pickupInput = document.getElementById("pickupInput");
+        if (!pickupInput.value.trim()) {
+          pickupInput.value = `Kortpunkt (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        }
       }
       updateRouteLine();
     }
@@ -526,25 +468,13 @@
       navigator.geolocation.getCurrentPosition((pos) => {
         const { latitude, longitude } = pos.coords;
         map.setView([latitude, longitude], 15);
-        setPickupPoint(latitude, longitude, "Din nuværende GPS-position valgt");
+        if (isDriver) {
+          setDriverPoint(latitude, longitude);
+        } else {
+          setPickupPoint(latitude, longitude, "Din position er valgt");
+        }
       });
     });
-
-    // Rolle-håndtering (URL-parameter ?role=passenger/driver + localStorage)
-    const params = new URLSearchParams(window.location.search);
-    const paramRole = params.get("role");
-    if (paramRole === "passenger" || paramRole === "driver") {
-      localStorage.setItem(ROLE_STORAGE_KEY, paramRole);
-    } else if (!localStorage.getItem(ROLE_STORAGE_KEY)) {
-      localStorage.setItem(ROLE_STORAGE_KEY, "passenger");
-    }
-
-    const passengerSection = document.getElementById("passengerSection");
-    const driverSection = document.getElementById("driverSection");
-    const rolePill = document.getElementById("rolePill");
-    const btnRolePassenger = document.getElementById("btnRolePassenger");
-    const btnRoleDriver = document.getElementById("btnRoleDriver");
-    const driverRidesList = document.getElementById("driverRidesList");
 
     function escapeHtml(value) {
       return String(value || "")
@@ -585,7 +515,7 @@
     function renderRidesArray(rides) {
       const visible = rides.filter((r) => r.status !== "completed");
       if (visible.length === 0) {
-        driverRidesList.innerHTML = '<div class="empty-msg">Ingen aktive ture lige nu.</div>';
+        driverRidesList.innerHTML = '<div class="empty-msg">Ingen aktive ture.</div>';
         return;
       }
 
@@ -598,16 +528,16 @@
                 <span class="badge-status ${escapeHtml(st)}">${escapeHtml(st)}</span>
                 <span style="font-size:12px;color:#94a3b8;">${escapeHtml(ride.rideId || "")}</span>
               </div>
-              <div class="ride-addr">Hentes ved: ${escapeHtml(ride.pickup || "Ukendt")}</div>
+              <div class="ride-addr">Afhentning: ${escapeHtml(ride.pickup || "Ukendt")}</div>
               <div class="ride-sub">
                 ${ride.destination ? `Destination: ${escapeHtml(ride.destination)}<br>` : ""}
                 ${ride.note ? `Besked: ${escapeHtml(ride.note)}` : ""}
               </div>
               <div class="btn-row">
-                <button type="button" class="act-btn btn-blue" data-action="accept" data-id="${escapeHtml(ride.id)}">Acceptér tur</button>
+                <button type="button" class="act-btn btn-blue" data-action="accept" data-id="${escapeHtml(ride.id)}">Acceptér</button>
                 <button type="button" class="act-btn btn-pink" data-action="start" data-id="${escapeHtml(ride.id)}">Start tur</button>
                 <button type="button" class="act-btn btn-green" data-action="complete" data-id="${escapeHtml(ride.id)}">Fuldfør</button>
-                <button type="button" class="act-btn btn-ghost" data-action="locate" data-id="${escapeHtml(ride.id)}" data-lat="${ride.pickupLat ?? ""}" data-lng="${ride.pickupLng ?? ""}">Vis på kort</button>
+                <button type="button" class="act-btn btn-ghost" data-action="locate" data-lat="${ride.pickupLat ?? ""}" data-lng="${ride.pickupLng ?? ""}">Vis på kort</button>
               </div>
             </div>
           `;
@@ -648,47 +578,55 @@
       });
     }
 
-    function setRole(role) {
-      const active = role === "driver" ? "driver" : "passenger";
-      localStorage.setItem(ROLE_STORAGE_KEY, active);
-
-      const isDriver = active === "driver";
-      passengerSection.classList.toggle("hidden", isDriver);
-      driverSection.classList.toggle("hidden", !isDriver);
-
-      btnRolePassenger.classList.toggle("active-passenger", !isDriver);
-      btnRoleDriver.classList.toggle("active-driver", isDriver);
-
-      rolePill.textContent = isDriver ? "Chauffør-tilstand" : "Passager-tilstand";
-      rolePill.classList.toggle("driver", isDriver);
-
-      if (unsubscribe) {
-        unsubscribe();
-        unsubscribe = null;
+    if (isDriver) {
+      if (db) {
+        const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
+        unsubscribe = onSnapshot(q, (snap) => {
+          const docs = [];
+          snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
+          renderRidesArray(docs);
+        });
+      } else {
+        renderRidesArray(localRides);
       }
-
-      if (isDriver) {
-        if (db) {
-          const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
-          unsubscribe = onSnapshot(q, (snap) => {
-            const docs = [];
-            snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
-            renderRidesArray(docs);
-          });
-        } else {
-          renderRidesArray(localRides);
-        }
-      }
-
-      setTimeout(() => map.invalidateSize(), 120);
     }
 
-    btnRolePassenger.addEventListener("click", () => setRole("passenger"));
-    btnRoleDriver.addEventListener("click", () => setRole("driver"));
+    async function sendNotifications(ridePayload) {
+      const summaryText =
+        `KæresteTaxa: Hentning ved ${ridePayload.pickup}` +
+        (ridePayload.destination ? ` -> ${ridePayload.destination}` : "") +
+        (ridePayload.note ? ` (${ridePayload.note})` : "");
 
-    setRole(localStorage.getItem(ROLE_STORAGE_KEY) || "passenger");
+      const webhookPromise = fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...ridePayload, message: summaryText })
+      });
 
-    // Bestilling + Make webhook
+      const promises = [webhookPromise];
+
+      if (DIRECT_NTFY_FALLBACK) {
+        promises.push(
+          fetch(NTFY_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Title": "KaeresteTaxa",
+              "Priority": "high",
+              "Tags": "car"
+            },
+            body: summaryText
+          })
+        );
+      }
+
+      const results = await Promise.allSettled(promises);
+      const anySuccess = results.some((r) => r.status === "fulfilled" && r.value.ok);
+      if (!anySuccess) {
+        throw new Error("Ingen notifikationskanal svarede OK");
+      }
+    }
+
     const passengerForm = document.getElementById("passengerForm");
     const callDriverBtn = document.getElementById("callDriverBtn");
     const passengerStatus = document.getElementById("passengerStatus");
@@ -698,52 +636,45 @@
       passengerStatus.className = "status-box " + (isErr ? "err" : "ok");
     }
 
-    passengerForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      callDriverBtn.disabled = true;
-      callDriverBtn.textContent = "Sender besked til chauffør...";
+    if (passengerForm) {
+      passengerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        callDriverBtn.disabled = true;
+        callDriverBtn.textContent = "Sender...";
 
-      const ridePayload = {
-        rideId: "ride_" + Date.now(),
-        pickup: document.getElementById("pickupInput").value.trim(),
-        destination: document.getElementById("destInput").value.trim(),
-        note: document.getElementById("noteInput").value.trim(),
-        pickupLat: selectedCoords ? selectedCoords.lat : null,
-        pickupLng: selectedCoords ? selectedCoords.lng : null,
-        status: "requested",
-        createdAt: new Date().toISOString()
-      };
+        const ridePayload = {
+          rideId: "ride_" + Date.now(),
+          pickup: document.getElementById("pickupInput").value.trim(),
+          destination: document.getElementById("destInput").value.trim(),
+          note: document.getElementById("noteInput").value.trim(),
+          pickupLat: selectedCoords ? selectedCoords.lat : null,
+          pickupLng: selectedCoords ? selectedCoords.lng : null,
+          status: "requested",
+          createdAt: new Date().toISOString()
+        };
 
-      try {
-        if (db) {
-          await addDoc(collection(db, "rides"), {
-            ...ridePayload,
-            createdAt: serverTimestamp()
-          });
-        } else {
-          localRides.unshift({ id: "local_" + Date.now(), ...ridePayload });
-          saveLocalRides();
+        try {
+          if (db) {
+            await addDoc(collection(db, "rides"), {
+              ...ridePayload,
+              createdAt: serverTimestamp()
+            });
+          } else {
+            localRides.unshift({ id: "local_" + Date.now(), ...ridePayload });
+            saveLocalRides();
+          }
+
+          await sendNotifications(ridePayload);
+          showPassengerStatus("Sendt! Din chauffør får besked nu.", false);
+          passengerForm.reset();
+        } catch (err) {
+          showPassengerStatus("Kunne ikke sende. Tjek Make-scenariet og prøv igen.", true);
+        } finally {
+          callDriverBtn.disabled = false;
+          callDriverBtn.textContent = "Tilkald min chauffør nu";
         }
-
-        const res = await fetch(WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(ridePayload)
-        });
-
-        if (!res.ok) {
-          throw new Error("Webhook fejl: " + res.status);
-        }
-
-        showPassengerStatus("Bestilling sendt! Din chauffør har fået besked.", false);
-        passengerForm.reset();
-      } catch (err) {
-        showPassengerStatus("Kunne ikke sende bestillingen. Prøv igen.", true);
-      } finally {
-        callDriverBtn.disabled = false;
-        callDriverBtn.textContent = "Tilkald min chauffør nu";
-      }
-    });
+      });
+    }
   </script>
 </body>
 </html>
