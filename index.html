@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070b19" />
+  <title>KæresteTaxa • VIP Chauffør</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 45%),
+                  radial-gradient(circle at top right, rgba(236, 72, 153, 0.22), transparent 45%),
+                  #060914;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .leaflet-container {
+      background: #0b1120 !important;
+      font-family: inherit !important;
+    }
+    .pulse-pink {
+      box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.65);
+      animation: pulsePink 2s infinite;
+    }
+    @keyframes pulsePink {
+      0% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(236, 72, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); }
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen flex flex-col pb-8">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 glass border-b border-white/10 px-4 py-3.5">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div id="brandBadge" class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-500 to-pink-500 flex items-center justify-center shadow-lg shadow-pink-500/20 text-lg">
+          🚘
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight bg-gradient-to-r from-blue-300 via-white to-pink-300 bg-clip-text text-transparent">
+              KæresteTaxa
+            </h1>
+            <span id="rolePill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
+              Passager
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <p id="statusText" class="text-[11px] text-slate-300">Forbinder...</p>
+          </div>
+        </div>
+      </div>
+
+      <button id="centerMapBtn" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 active:scale-95 transition">
+        📍 Centrer
+      </button>
+    </div>
+  </header>
+
+  <!-- Kort -->
+  <div class="max-w-lg w-full mx-auto px-4 pt-4">
+    <div class="relative rounded-3xl overflow-hidden border border-white/10 shadow-2xl shadow-blue-950/50">
+      <div id="map" class="w-full h-72 z-10"></div>
+      <div class="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div class="glass px-3 py-1.5 rounded-full text-[11px] flex items-center gap-3">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block"></span> Passager</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span> Chauffør</span>
+        </div>
+        <div id="distanceBadge" class="hidden glass px-3 py-1.5 rounded-full text-[11px] font-semibold text-blue-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-lg w-full mx-auto px-4 pt-4 space-y-4 flex-1">
+
+    <!-- ==================== PASSAGER-VISNING ==================== -->
+    <div id="passengerView" class="hidden space-y-4">
+      <section id="passengerActiveCard" class="hidden glass rounded-3xl p-5 border border-pink-500/30 shadow-xl shadow-pink-950/30 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span id="passengerStatusBadge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
+              Afventer svar
+            </span>
+            <h2 id="passengerActiveTitle" class="text-lg font-bold mt-2 text-white">Din anmodning er sendt</h2>
+            <p id="passengerActiveSub" class="text-xs text-slate-300 mt-0.5">Venter på at din chauffør accepterer turen...</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500/20 to-blue-500/20 border border-white/10 flex items-center justify-center text-xl">
+            💖
+          </div>
+        </div>
+
+        <div class="bg-white/5 rounded-2xl p-3 text-xs space-y-1 border border-white/5">
+          <p class="text-slate-400">Afhentning / Note:</p>
+          <p id="passengerActiveNote" class="font-semibold text-white">GPS-position</p>
+        </div>
+
+        <button id="cancelRideBtn" class="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-xs font-semibold text-rose-300 transition">
+          Annuller bestilling
+        </button>
+      </section>
+
+      <section id="passengerOrderCard" class="glass rounded-3xl p-5 border border-pink-500/25 shadow-xl shadow-pink-950/20 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Klar til at blive hentet?</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Tryk på knappen – din GPS-placering sendes automatisk.</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <input id="destinationInput" type="text" placeholder="Hvor skal vi hen? (valgfrit)"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-white/10 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-pink-500 transition" />
+          <input id="noteInput" type="text" placeholder="Hurtig note f.eks. 'Står ved hovedindgangen' (valgfrit)"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-white/10 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition" />
+        </div>
+
+        <button id="requestRideBtn" class="pulse-pink w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-blue-500 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-pink-500/25 active:scale-[0.98] transition">
+          💖 Tilkald min chauffør nu
+        </button>
+      </section>
+    </div>
+
+    <!-- ==================== CHAUFFØR-VISNING ==================== -->
+    <div id="driverView" class="hidden space-y-4">
+      <section class="glass rounded-3xl p-4 border border-blue-500/30 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-lg">
+            📡
+          </div>
+          <div>
+            <p class="text-sm font-bold text-blue-200">Live GPS-deling</p>
+            <p id="driverGpsStatus" class="text-[11px] text-slate-300">Starter GPS-sporing...</p>
+          </div>
+        </div>
+        <button id="shareGpsBtn" class="px-3.5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold text-xs active:scale-95 transition">
+          Opdatér nu
+        </button>
+      </section>
+
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-bold text-blue-200 uppercase tracking-wider">Aktive anmodninger</h2>
+          <span id="activeCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">0</span>
+        </div>
+        <div id="driverActiveList" class="space-y-3"></div>
+      </section>
+    </div>
+
+    <!-- ==================== SENESTE TURE (HISTORIK) ==================== -->
+    <section class="glass rounded-3xl p-4 border border-white/10 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Seneste ture</h3>
+        <button id="clearHistoryBtn" class="hidden text-[11px] font-semibold text-slate-400 hover:text-rose-300 transition">
+          Ryd afsluttede
+        </button>
+      </div>
+      <div id="historyList" class="space-y-2 text-xs text-slate-300">
+        <p class="text-slate-400">Ingen afsluttede ture endnu.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, setDoc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCYeMU17BdDCddpw-wbSQTNDkArnLVThdw",
+      authDomain: "kaerestetaxa.firebaseapp.com",
+      projectId: "kaerestetaxa",
+      storageBucket: "kaerestetaxa.firebasestorage.app",
+      messagingSenderId: "462962893848",
+      appId: "1:462962893848:web:00d51e731fb85dd141cf6d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const roleParam = (params.get("role") || "").toLowerCase();
+    const isDriver = roleParam === "chauffoer" || roleParam === "driver";
+
+    const rolePill = document.getElementById("rolePill");
+    const passengerView = document.getElementById("passengerView");
+    const driverView = document.getElementById("driverView");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    if (isDriver) {
+      rolePill.textContent = "Chauffør";
+      rolePill.className = "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30";
+      driverView.classList.remove("hidden");
+      clearHistoryBtn.classList.remove("hidden");
+    } else {
+      rolePill.textContent = "Passager";
+      passengerView.classList.remove("hidden");
+    }
+
+    const map = L.map("map", { zoomControl: false }).setView([55.4904, 9.4721], 12);
+
+    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+      maxZoom: 19
+    });
+
+    const esriFallbackLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri",
+      maxZoom: 19
+    });
+
+    let osmErrors = 0;
+    osmLayer.on("tileerror", () => {
+      osmErrors += 1;
+      if (osmErrors >= 3 && !map.hasLayer(esriFallbackLayer)) {
+        map.removeLayer(osmLayer);
+        esriFallbackLayer.addTo(map);
+      }
+    });
+
+    osmLayer.addTo(map);
+
+    const passengerIcon = L.divIcon({
+      className: "",
+      html: `<div style="width:22px;height:22px;border-radius:9999px;background:#ec4899;border:3px solid #fff;box-shadow:0 0 14px #ec4899;"></div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    });
+
+    const driverIcon = L.divIcon({
+      className: "",
+      html: `<div style="width:24px;height:24px;border-radius:9999px;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 14px #3b82f6;"></div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+
+    let driverMarker = null;
+    let driverCoords = null;
+    let passengerMarkers = {};
+    let allRides = [];
+    let knownPendingIds = new Set();
+    let initialLoadDone = false;
+
+    const statusText = document.getElementById("statusText");
+    const statusDot = document.getElementById("statusDot");
+    const distanceBadge = document.getElementById("distanceBadge");
+
+    function playPingSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (e) {}
+    }
+
+    function calcDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function updateDistanceDisplay() {
+      const activeRide = allRides.find(r => r.data.status !== "afsluttet" && typeof r.data.lat === "number");
+      if (driverCoords && activeRide) {
+        const km = calcDistanceKm(driverCoords.lat, driverCoords.lng, activeRide.data.lat, activeRide.data.lng);
+        distanceBadge.textContent = km < 1 ? `${Math.round(km * 1000)} m væk` : `${km.toFixed(1)} km væk`;
+        distanceBadge.classList.remove("hidden");
+      } else {
+        distanceBadge.classList.add("hidden");
+      }
+    }
+
+    function fitMapToMarkers() {
+      const points = [];
+      if (driverCoords) points.push([driverCoords.lat, driverCoords.lng]);
+      Object.values(passengerMarkers).forEach(m => {
+        const ll = m.getLatLng();
+        points.push([ll.lat, ll.lng]);
+      });
+      if (points.length === 1) {
+        map.setView(points[0], 15);
+      } else if (points.length > 1) {
+        map.fitBounds(points, { padding: [45, 45], maxZoom: 16 });
+      }
+    }
+
+    document.getElementById("centerMapBtn").addEventListener("click", fitMapToMarkers);
+
+    function getCurrentPositionPromise() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("Ingen GPS"));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          (err) => reject(err),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 4000 }
+        );
+      });
+    }
+
+    async function pushDriverPosition(lat, lng) {
+      driverCoords = { lat, lng };
+      if (driverMarker) {
+        driverMarker.setLatLng([lat, lng]);
+      } else {
+        driverMarker = L.marker([lat, lng], { icon: driverIcon }).addTo(map).bindPopup("<b>Chauffør</b>");
+      }
+      updateDistanceDisplay();
+      try {
+        await setDoc(doc(db, "status", "driver"), {
+          lat,
+          lng,
+          updatedAt: serverTimestamp()
+        });
+        const gpsEl = document.getElementById("driverGpsStatus");
+        if (gpsEl) gpsEl.textContent = `Aktiv (${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit", second: "2-digit" })})`;
+      } catch (e) {}
+    }
+
+    if (isDriver && navigator.geolocation) {
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          pushDriverPosition(pos.coords.latitude, pos.coords.longitude);
+        },
+        () => {
+          const gpsEl = document.getElementById("driverGpsStatus");
+          if (gpsEl) gpsEl.textContent = "Tillad lokalitet i browseren for live GPS";
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+
+      document.getElementById("shareGpsBtn").addEventListener("click", async () => {
+        try {
+          const { lat, lng } = await getCurrentPositionPromise();
+          await pushDriverPosition(lat, lng);
+          map.setView([lat, lng], 15);
+        } catch (e) {
+          alert("Kunne ikke hente GPS. Tjek at lokalitet er slået til.");
+        }
+      });
+    }
+
+    onSnapshot(doc(db, "status", "driver"), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data();
+      if (typeof d.lat === "number" && typeof d.lng === "number") {
+        driverCoords = { lat: d.lat, lng: d.lng };
+        if (driverMarker) {
+          driverMarker.setLatLng([d.lat, d.lng]);
+        } else {
+          driverMarker = L.marker([d.lat, d.lng], { icon: driverIcon }).addTo(map).bindPopup("<b>Chauffør</b>");
+        }
+        updateDistanceDisplay();
+      }
+    });
+
+    document.getElementById("requestRideBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("requestRideBtn");
+      const dest = document.getElementById("destinationInput").value.trim();
+      const note = document.getElementById("noteInput").value.trim();
+
+      btn.disabled = true;
+      btn.textContent = "Finder din GPS-placering...";
+
+      let coords = null;
+      try {
+        coords = await getCurrentPositionPromise();
+      } catch (e) {
+        if (!note && !dest) {
+          alert("Kunne ikke hente din GPS. Tillad lokalitet, eller skriv en note.");
+          btn.disabled = false;
+          btn.textContent = "💖 Tilkald min chauffør nu";
+          return;
+        }
+      }
+
+      const summary = [
+        dest ? `Til: ${dest}` : null,
+        note ? note : null
+      ].filter(Boolean).join(" • ") || "GPS-afhentning";
+
+      try {
+        await addDoc(collection(db, "rides"), {
+          pickup: summary,
+          destination: dest || "",
+          note: note || "",
+          lat: coords ? coords.lat : null,
+          lng: coords ? coords.lng : null,
+          status: "afventer",
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("destinationInput").value = "";
+        document.getElementById("noteInput").value = "";
+      } catch (err) {
+        alert("Fejl ved bestilling. Tjek internetforbindelse.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💖 Tilkald min chauffør nu";
+      }
+    });
+
+    function renderUI() {
+      Object.values(passengerMarkers).forEach(m => map.removeLayer(m));
+      passengerMarkers = {};
+
+      const activeRides = allRides.filter(r => r.data.status !== "afsluttet");
+      const finishedRides = allRides.filter(r => r.data.status === "afsluttet");
+
+      activeRides.forEach((item) => {
+        const r = item.data;
+        if (typeof r.lat === "number" && typeof r.lng === "number") {
+          const marker = L.marker([r.lat, r.lng], { icon: passengerIcon })
+            .addTo(map)
+            .bindPopup(`<b>Passager</b><br>${r.pickup || "GPS"}<br>Status: ${r.status}`);
+          passengerMarkers[item.id] = marker;
+        }
+      });
+
+      updateDistanceDisplay();
+
+      if (!isDriver) {
+        const myActive = activeRides[0];
+        const activeCard = document.getElementById("passengerActiveCard");
+        const orderCard = document.getElementById("passengerOrderCard");
+
+        if (myActive) {
+          const r = myActive.data;
+          activeCard.classList.remove("hidden");
+          orderCard.classList.add("hidden");
+
+          const badge = document.getElementById("passengerStatusBadge");
+          const title = document.getElementById("passengerActiveTitle");
+          const sub = document.getElementById("passengerActiveSub");
+          document.getElementById("passengerActiveNote").textContent = r.pickup || "GPS-position";
+
+          if (r.status === "afventer") {
+            badge.textContent = "⏳ Afventer svar";
+            badge.className = "inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30";
+            title.textContent = "Anmodning sendt!";
+            sub.textContent = "Venter på at din chauffør accepterer...";
+          } else if (r.status === "accepteret") {
+            badge.textContent = "🚘 På vej mod dig";
+            badge.className = "inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30";
+            title.textContent = "Din chauffør er på vej!";
+            sub.textContent = "Følg den blå prik på kortet ovenfor.";
+          } else if (r.status === "ankommet") {
+            badge.textContent = "✨ Chaufføren er fremme";
+            badge.className = "inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            title.textContent = "Din bil holder klar!";
+            sub.textContent = "Du kan gå ud til bilen nu.";
+          }
+
+          document.getElementById("cancelRideBtn").onclick = async () => {
+            await updateDoc(doc(db, "rides", myActive.id), { status: "afsluttet" });
+          };
+        } else {
+          activeCard.classList.add("hidden");
+          orderCard.classList.remove("hidden");
+        }
+      }
+
+      if (isDriver) {
+        const list = document.getElementById("driverActiveList");
+        document.getElementById("activeCountBadge").textContent = activeRides.length;
+
+        if (!activeRides.length) {
+          list.innerHTML = `
+            <div class="glass rounded-3xl p-6 text-center border border-white/10">
+              <p class="text-sm font-semibold text-slate-300">Ingen aktive bestillinger lige nu</p>
+              <p class="text-xs text-slate-400 mt-1">Du får besked så snart hun trykker bestil.</p>
+            </div>
+          `;
+        } else {
+          list.innerHTML = "";
+          activeRides.forEach((item) => {
+            const r = item.data;
+            const hasGps = typeof r.lat === "number" && typeof r.lng === "number";
+            const card = document.createElement("div");
+            card.className = "glass rounded-3xl p-4 border border-blue-400/30 shadow-lg space-y-3";
+
+            const statusLabel = r.status === "afventer"
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pink-500/20 text-pink-300 border border-pink-500/30">Ny anmodning</span>`
+              : r.status === "accepteret"
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">På vej</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Ankommet</span>`;
+
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  ${statusLabel}
+                  <h3 class="text-base font-bold text-white mt-1.5">${r.pickup || "GPS-afhentning"}</h3>
+                  <p class="text-[11px] text-slate-400 mt-0.5">${hasGps ? `GPS: ${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}` : "Ingen GPS-koordinater"}</p>
+                </div>
+                ${hasGps ? `<button data-zoom="1" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-blue-200 shrink-0">Vis på kort</button>` : ""}
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1" data-actions="1"></div>
+            `;
+
+            const zoomBtn = card.querySelector("[data-zoom]");
+            if (zoomBtn && hasGps) {
+              zoomBtn.onclick = () => {
+                map.setView([r.lat, r.lng], 16);
+                if (passengerMarkers[item.id]) passengerMarkers[item.id].openPopup();
+              };
+            }
+
+            const actions = card.querySelector("[data-actions]");
+            if (r.status === "afventer") {
+              const acceptBtn = document.createElement("button");
+              acceptBtn.className = "col-span-2 py-3 rounded-2xl bg-gradient-to-r from-blue-500 to-pink-500 text-white font-bold text-xs shadow-md active:scale-95 transition";
+              acceptBtn.textContent = "✅ Acceptér & kør afsted";
+              acceptBtn.onclick = () => updateDoc(doc(db, "rides", item.id), { status: "accepteret" });
+              actions.appendChild(acceptBtn);
+            } else if (r.status === "accepteret") {
+              const arrivedBtn = document.createElement("button");
+              arrivedBtn.className = "py-2.5 rounded-2xl bg-blue-500 text-slate-950 font-bold text-xs active:scale-95 transition";
+              arrivedBtn.textContent = "📍 Jeg er fremme";
+              arrivedBtn.onclick = () => updateDoc(doc(db, "rides", item.id), { status: "ankommet" });
+
+              const doneBtn = document.createElement("button");
+              doneBtn.className = "py-2.5 rounded-2xl bg-white/10 text-white font-semibold text-xs active:scale-95 transition";
+              doneBtn.textContent = "Afslut tur";
+              doneBtn.onclick = () => updateDoc(doc(db, "rides", item.id), { status: "afsluttet" });
+
+              actions.appendChild(arrivedBtn);
+              actions.appendChild(doneBtn);
+            } else {
+              const doneBtn = document.createElement("button");
+              doneBtn.className = "col-span-2 py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs active:scale-95 transition";
+              doneBtn.textContent = "🏁 Afslut tur";
+              doneBtn.onclick = () => updateDoc(doc(db, "rides", item.id), { status: "afsluttet" });
+              actions.appendChild(doneBtn);
+            }
+
+            list.appendChild(card);
+          });
+        }
+      }
+
+      const historyList = document.getElementById("historyList");
+      if (!finishedRides.length) {
+        historyList.innerHTML = "<p class='text-slate-400'>Ingen afsluttede ture endnu.</p>";
+      } else {
+        historyList.innerHTML = "";
+        finishedRides.slice(0, 5).forEach((item) => {
+          const r = item.data;
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between py-1.5 border-b border-white/5 last:border-0";
+          row.innerHTML = `
+            <span class="truncate text-slate-200">${r.pickup || "GPS-tur"}</span>
+            <span class="text-[11px] text-slate-400 shrink-0 ml-2">Afsluttet</span>
+          `;
+          historyList.appendChild(row);
+        });
+      }
+    }
+
+    clearHistoryBtn.addEventListener("click", async () => {
+      const finished = allRides.filter(r => r.data.status === "afsluttet");
+      for (const item of finished) {
+        await deleteDoc(doc(db, "rides", item.id));
+      }
+    });
+
+    const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
+    onSnapshot(
+      q,
+      (snapshot) => {
+        statusDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        statusText.textContent = "Live forbundet";
+
+        allRides = [];
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          allRides.push({ id: docSnap.id, data });
+
+          if (isDriver && data.status === "afventer" && !knownPendingIds.has(docSnap.id)) {
+            if (initialLoadDone) playPingSound();
+            knownPendingIds.add(docSnap.id);
+          }
+        });
+
+        initialLoadDone = true;
+        renderUI();
+        fitMapToMarkers();
+      },
+      () => {
+        statusDot.className = "w-2 h-2 rounded-full bg-rose-500";
+        statusText.textContent = "Ingen forbindelse til database";
+      }
+    );
+  </script>
+</body>
+</html>
