@@ -111,12 +111,28 @@
 
     #map {
       width: 100%;
-      height: 250px;
+      height: 260px;
       border-radius: 16px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       z-index: 1;
+    }
+
+    .route-info {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f9a8d4;
+      background: rgba(236, 72, 153, 0.12);
+      border: 1px solid rgba(244, 114, 182, 0.3);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .route-info.show {
+      display: block;
     }
 
     .map-hint {
@@ -311,6 +327,7 @@
 
     <div class="card">
       <div id="map"></div>
+      <div id="routeInfo" class="route-info"></div>
       <div class="map-hint">
         <span id="mapCoords">Klik på kortet eller brug din position</span>
         <button type="button" class="mini-link-btn" id="btnLocate">Min position</button>
@@ -362,7 +379,7 @@
 
     const WEBHOOK_URL = "https://hook.eu1.make.com/65nyo52f2p7lwr6byzz716j1ocukofjq";
     const NTFY_URL = "https://ntfy.sh/kaerestetaxa-nicolas-8492";
-    const DIRECT_NTFY_FALLBACK = true;
+    const DRIVER_APP_URL = "https://fl4t-e4rth.github.io/K-resteTaxa-3.0/?role=driver";
     const ROLE_STORAGE_KEY = "kaerestetaxa_locked_role";
     const ACTIVE_RIDE_STORAGE_KEY = "kaerestetaxa_active_ride_id";
 
@@ -379,6 +396,7 @@
     const db = getFirestore(app);
 
     let activePassengerRideId = localStorage.getItem(ACTIVE_RIDE_STORAGE_KEY) || "";
+    let driverWatchId = null;
 
     // Låst rolle ud fra URL-parameter (?role=driver) og gemt i localStorage uden UI-skifteknapper
     const params = new URLSearchParams(window.location.search);
@@ -396,6 +414,7 @@
     const rolePill = document.getElementById("rolePill");
     const driverRidesList = document.getElementById("driverRidesList");
     const passengerRidesList = document.getElementById("passengerRidesList");
+    const routeInfoEl = document.getElementById("routeInfo");
 
     rolePill.textContent = isDriver ? "Chauffør" : "Passager";
     rolePill.classList.toggle("driver", isDriver);
@@ -425,22 +444,60 @@
     let driverMarker = null;
     let routeLine = null;
     let selectedCoords = null;
+    let lastRouteKey = "";
 
-    function updateRouteLine() {
-      if (routeLine) {
-        map.removeLayer(routeLine);
-        routeLine = null;
+    async function drawRoadRoute(fromLat, fromLng, toLat, toLng) {
+      const key = `${fromLat.toFixed(4)},${fromLng.toFixed(4)}->${toLat.toFixed(4)},${toLng.toFixed(4)}`;
+      if (key === lastRouteKey && routeLine) return;
+      lastRouteKey = key;
+
+      try {
+        const url =
+          `https://router.project-osrm.org/route/v1/driving/` +
+          `${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const route = data?.routes?.[0];
+        if (route?.geometry?.coordinates?.length) {
+          const latLngs = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          if (routeLine) map.removeLayer(routeLine);
+          routeLine = L.polyline(latLngs, {
+            color: "#38bdf8",
+            weight: 5,
+            opacity: 0.92
+          }).addTo(map);
+          map.fitBounds(routeLine.getBounds(), { padding: [24, 24] });
+
+          const km = (route.distance / 1000).toFixed(1);
+          const min = Math.max(1, Math.round(route.duration / 60));
+          routeInfoEl.textContent = `Rutevejledning: ${km} km • ca. ${min} min kørsel`;
+          routeInfoEl.classList.add("show");
+          return;
+        }
+      } catch (err) {
+        console.warn("OSRM rute fejlede, falder tilbage til lige linje:", err);
       }
+
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline([[fromLat, fromLng], [toLat, toLng]], {
+        color: "#f472b6",
+        weight: 4,
+        dashArray: "8, 8"
+      }).addTo(map);
+      routeInfoEl.textContent = "Rute vises på kortet";
+      routeInfoEl.classList.add("show");
+    }
+
+    function updateRouteIfReady() {
       if (pickupMarker && driverMarker) {
-        routeLine = L.polyline([pickupMarker.getLatLng(), driverMarker.getLatLng()], {
-          color: "#f472b6",
-          weight: 4,
-          dashArray: "8, 8"
-        }).addTo(map);
+        const p = pickupMarker.getLatLng();
+        const d = driverMarker.getLatLng();
+        drawRoadRoute(d.lat, d.lng, p.lat, p.lng);
       }
     }
 
     function setPickupPoint(lat, lng, labelText) {
+      if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) return;
       selectedCoords = { lat, lng };
       if (!pickupMarker) {
         pickupMarker = L.marker([lat, lng], { icon: pickupIcon }).addTo(map);
@@ -455,16 +512,17 @@
           pickupInput.value = `Kortpunkt (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
         }
       }
-      updateRouteLine();
+      updateRouteIfReady();
     }
 
     function setDriverPoint(lat, lng) {
+      if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) return;
       if (!driverMarker) {
         driverMarker = L.marker([lat, lng], { icon: driverIcon }).addTo(map);
       } else {
         driverMarker.setLatLng([lat, lng]);
       }
-      updateRouteLine();
+      updateRouteIfReady();
     }
 
     map.on("click", (e) => {
@@ -492,18 +550,68 @@
         .replaceAll('"', "&quot;");
     }
 
-    async function changeRideStatus(rideId, nextStatus, lat, lng) {
+    function stopDriverTracking() {
+      if (driverWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(driverWatchId);
+        driverWatchId = null;
+      }
+    }
+
+    async function startDriverTracking(rideId) {
+      stopDriverTracking();
+      if (!navigator.geolocation) {
+        await updateDoc(doc(db, "rides", rideId), { status: "in_progress" });
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setDriverPoint(latitude, longitude);
+          await updateDoc(doc(db, "rides", rideId), {
+            status: "in_progress",
+            driverLat: latitude,
+            driverLng: longitude,
+            driverUpdatedAt: new Date().toISOString()
+          });
+        },
+        async () => {
+          await updateDoc(doc(db, "rides", rideId), { status: "in_progress" });
+        },
+        { enableHighAccuracy: true }
+      );
+
+      driverWatchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setDriverPoint(latitude, longitude);
+          try {
+            await updateDoc(doc(db, "rides", rideId), {
+              driverLat: latitude,
+              driverLng: longitude,
+              driverUpdatedAt: new Date().toISOString()
+            });
+          } catch (err) {
+            console.warn("Kunne ikke opdatere live position:", err);
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    async function changeRideStatus(rideId, nextStatus) {
       const rideRef = doc(db, "rides", rideId);
       if (nextStatus === "completed") {
+        stopDriverTracking();
         await deleteDoc(rideRef);
         return;
       }
-      const patch = { status: nextStatus };
-      if (typeof lat === "number" && typeof lng === "number") {
-        patch.driverLat = lat;
-        patch.driverLng = lng;
+      if (nextStatus === "in_progress") {
+        await startDriverTracking(rideId);
+        return;
       }
-      await updateDoc(rideRef, patch);
+      await updateDoc(rideRef, { status: nextStatus });
     }
 
     function renderDriverRides(rides) {
@@ -545,19 +653,7 @@
           if (action === "accept") {
             await changeRideStatus(id, "accepted");
           } else if (action === "start") {
-            if (navigator.geolocation) {
-              navigator.geolocation.getCurrentPosition(
-                async (pos) => {
-                  setDriverPoint(pos.coords.latitude, pos.coords.longitude);
-                  await changeRideStatus(id, "in_progress", pos.coords.latitude, pos.coords.longitude);
-                },
-                async () => {
-                  await changeRideStatus(id, "in_progress");
-                }
-              );
-            } else {
-              await changeRideStatus(id, "in_progress");
-            }
+            await changeRideStatus(id, "in_progress");
           } else if (action === "complete") {
             await changeRideStatus(id, "completed");
           } else if (action === "locate") {
@@ -587,9 +683,25 @@
         return;
       }
 
+      const current = activeForPassenger[0];
+      if (typeof current.pickupLat === "number" && typeof current.pickupLng === "number") {
+        setPickupPoint(current.pickupLat, current.pickupLng);
+      }
+      if (
+        current.status === "in_progress" &&
+        typeof current.driverLat === "number" &&
+        typeof current.driverLng === "number"
+      ) {
+        setDriverPoint(current.driverLat, current.driverLng);
+      }
+
       passengerRidesList.innerHTML = activeForPassenger
         .map((ride) => {
           const st = ride.status || "requested";
+          const liveText =
+            st === "in_progress" && typeof ride.driverLat === "number"
+              ? "Chaufføren er på vej med live position på kortet"
+              : "";
           return `
             <div class="ride-item">
               <div class="ride-top">
@@ -598,7 +710,8 @@
               <div class="ride-addr">Afhentning: ${escapeHtml(ride.pickup || "Ukendt")}</div>
               <div class="ride-sub">
                 ${ride.destination ? `Destination: ${escapeHtml(ride.destination)}<br>` : ""}
-                ${ride.note ? `Besked: ${escapeHtml(ride.note)}` : ""}
+                ${ride.note ? `Besked: ${escapeHtml(ride.note)}<br>` : ""}
+                ${liveText ? `<strong>${escapeHtml(liveText)}</strong>` : ""}
               </div>
               <div class="btn-row">
                 <button type="button" class="act-btn btn-green" data-action="complete" data-id="${escapeHtml(ride.id)}">Afslut tur</button>
@@ -645,7 +758,7 @@
 
     async function sendNotifications(ridePayload) {
       const summaryText =
-        `KæresteTaxa: Hentning ved ${ridePayload.pickup}` +
+        `Ny tur! Hentning ved ${ridePayload.pickup}` +
         (ridePayload.destination ? ` -> ${ridePayload.destination}` : "") +
         (ridePayload.note ? ` (${ridePayload.note})` : "");
 
@@ -655,24 +768,19 @@
         body: JSON.stringify({ ...ridePayload, message: summaryText })
       });
 
-      const promises = [webhookPromise];
+      const ntfyPromise = fetch(NTFY_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Title": "KæresteTaxa - Ny bestilling",
+          "Priority": "5",
+          "Tags": "rotating_light,car",
+          "Click": DRIVER_APP_URL
+        },
+        body: summaryText
+      });
 
-      if (DIRECT_NTFY_FALLBACK) {
-        promises.push(
-          fetch(NTFY_URL, {
-            method: "POST",
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8",
-              "Title": "KaeresteTaxa",
-              "Priority": "high",
-              "Tags": "car"
-            },
-            body: summaryText
-          })
-        );
-      }
-
-      const results = await Promise.allSettled(promises);
+      const results = await Promise.allSettled([webhookPromise, ntfyPromise]);
       const anySuccess = results.some((r) => r.status === "fulfilled" && r.value.ok);
       if (!anySuccess) {
         throw new Error("Ingen notifikationskanal svarede OK");
