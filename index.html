@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070b19" />
+  <link rel="manifest" href="manifest.json" />
   <title>KæresteTaxa • VIP Chauffør</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -149,6 +150,16 @@
         </button>
       </section>
 
+      <section class="glass rounded-3xl p-4 border border-white/10 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-bold text-white">Notifikationer på iPhone</p>
+          <p id="notifStatusText" class="text-[11px] text-slate-300">Ikke aktiveret endnu</p>
+        </div>
+        <button id="enableNotifBtn" class="px-3.5 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/30 text-pink-200 font-bold text-xs active:scale-95 transition">
+          Slå notifikationer til
+        </button>
+      </section>
+
       <section class="space-y-2.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-sm font-bold text-blue-200 uppercase tracking-wider">Aktive anmodninger</h2>
@@ -178,6 +189,9 @@
     import {
       getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, setDoc, serverTimestamp, query, orderBy
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getMessaging, getToken, onMessage
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCYeMU17BdDCddpw-wbSQTNDkArnLVThdw",
@@ -187,6 +201,8 @@
       messagingSenderId: "462962893848",
       appId: "1:462962893848:web:00d51e731fb85dd141cf6d"
     };
+
+    const VAPID_KEY = "BLFjd13xZqeZsJKzX2p4rkrsTtMIzvlstjL8JNEb5bBV7V8HZ-Hm5QXEQR8bKtXI-7nb7q1s-De9MTfO6uEjbs4";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -273,6 +289,57 @@
         osc.start();
         osc.stop(ctx.currentTime + 0.45);
       } catch (e) {}
+    }
+
+    async function setupDriverPushNotifications() {
+      const notifEl = document.getElementById("notifStatusText");
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        if (notifEl) notifEl.textContent = "Ikke understøttet i denne browser (åbn fra hjemmeskærmen)";
+        return;
+      }
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        if (notifEl) notifEl.textContent = "Tilladelse ikke givet";
+        return;
+      }
+
+      try {
+        const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const messaging = getMessaging(app);
+        const token = await getToken(messaging, {
+          vapidKey: VAPID_KEY,
+          serviceWorkerRegistration: swReg
+        });
+
+        if (token) {
+          await setDoc(doc(db, "tokens", "driver"), {
+            token,
+            updatedAt: serverTimestamp()
+          });
+          if (notifEl) notifEl.textContent = "Aktiv på denne iPhone";
+
+          onMessage(messaging, (payload) => {
+            playPingSound();
+            if (Notification.permission === "granted") {
+              new Notification(payload.notification?.title || "KæresteTaxa", {
+                body: payload.notification?.body || "Ny bestilling!"
+              });
+            }
+          });
+        } else if (notifEl) {
+          notifEl.textContent = "Kunne ikke hente push-token";
+        }
+      } catch (err) {
+        if (notifEl) notifEl.textContent = "Fejl ved opsætning af notifikationer";
+      }
+    }
+
+    if (isDriver) {
+      const enableNotifBtn = document.getElementById("enableNotifBtn");
+      if (enableNotifBtn) {
+        enableNotifBtn.addEventListener("click", setupDriverPushNotifications);
+      }
     }
 
     function calcDistanceKm(lat1, lon1, lat2, lon2) {
