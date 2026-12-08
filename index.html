@@ -356,22 +356,19 @@
     const ROLE_STORAGE_KEY = "kaerestetaxa_locked_role";
 
     const firebaseConfig = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
+      apiKey: "AIzaSyCYeMU17BdDCddpw-wbSQTNDkArnLVThdw",
+      authDomain: "kaerestetaxa.firebaseapp.com",
+      projectId: "kaerestetaxa",
+      storageBucket: "kaerestetaxa.firebasestorage.app",
+      messagingSenderId: "462962893848",
+      appId: "1:462962893848:web:00d51e731fb85dd141cf6d"
     };
 
-    let db = null;
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
     let unsubscribe = null;
     let localRides = JSON.parse(localStorage.getItem("kaerestetaxa_local_rides") || "[]");
-
-    if (firebaseConfig.apiKey && firebaseConfig.projectId) {
-      const app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-    }
 
     // Låst rolle ud fra URL-parameter (?role=driver) og gemt i localStorage uden UI-skifteknapper
     const params = new URLSearchParams(window.location.search);
@@ -579,16 +576,20 @@
     }
 
     if (isDriver) {
-      if (db) {
-        const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
-        unsubscribe = onSnapshot(q, (snap) => {
+      const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
+      unsubscribe = onSnapshot(
+        q,
+        (snap) => {
           const docs = [];
           snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
           renderRidesArray(docs);
-        });
-      } else {
-        renderRidesArray(localRides);
-      }
+        },
+        (err) => {
+          console.error("Firestore fejl:", err);
+          driverRidesList.innerHTML =
+            '<div class="empty-msg">Kunne ikke hente ture fra Firestore. Tjek Firestore-reglerne.</div>';
+        }
+      );
     }
 
     async function sendNotifications(ridePayload) {
@@ -654,21 +655,17 @@
         };
 
         try {
-          if (db) {
-            await addDoc(collection(db, "rides"), {
-              ...ridePayload,
-              createdAt: serverTimestamp()
-            });
-          } else {
-            localRides.unshift({ id: "local_" + Date.now(), ...ridePayload });
-            saveLocalRides();
-          }
+          await addDoc(collection(db, "rides"), {
+            ...ridePayload,
+            createdAt: serverTimestamp()
+          });
 
           await sendNotifications(ridePayload);
           showPassengerStatus("Sendt! Din chauffør får besked nu.", false);
           passengerForm.reset();
         } catch (err) {
-          showPassengerStatus("Kunne ikke sende. Tjek Make-scenariet og prøv igen.", true);
+          console.error("Fejl ved afsendelse:", err);
+          showPassengerStatus("Kunne ikke sende. Tjek Firestore-regler og Make.", true);
         } finally {
           callDriverBtn.disabled = false;
           callDriverBtn.textContent = "Tilkald min chauffør nu";
