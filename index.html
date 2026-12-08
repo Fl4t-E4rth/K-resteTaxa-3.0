@@ -203,6 +203,7 @@
     };
 
     const VAPID_KEY = "BLFjd13xZqeZsJKzX2p4rkrsTtMIzvlstjL8JNEb5bBV7V8HZ-Hm5QXEQR8bKtXI-7nb7q1s-De9MTfO6uEjbs4";
+    const MAKE_WEBHOOK_URL = "https://hook.eu1.make.com/65nyo52f2p7lwr6byzz716j1ocukofjq";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -229,12 +230,12 @@
     const map = L.map("map", { zoomControl: false }).setView([55.4904, 9.4721], 12);
 
     const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap",
+      attribution: "© OpenStreetMap",
       maxZoom: 19
     });
 
     const esriFallbackLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-      attribution: "Tiles &copy; Esri",
+      attribution: "Tiles © Esri",
       maxZoom: 19
     });
 
@@ -474,7 +475,7 @@
       ].filter(Boolean).join(" • ") || "GPS-afhentning";
 
       try {
-        await addDoc(collection(db, "rides"), {
+        const docRef = await addDoc(collection(db, "rides"), {
           pickup: summary,
           destination: dest || "",
           note: note || "",
@@ -483,6 +484,21 @@
           status: "afventer",
           createdAt: serverTimestamp()
         });
+
+        fetch(MAKE_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rideId: docRef.id,
+            pickup: summary,
+            destination: dest || "",
+            note: note || "",
+            lat: coords ? coords.lat : null,
+            lng: coords ? coords.lng : null,
+            status: "afventer"
+          })
+        }).catch(() => {});
+
         document.getElementById("destinationInput").value = "";
         document.getElementById("noteInput").value = "";
       } catch (err) {
