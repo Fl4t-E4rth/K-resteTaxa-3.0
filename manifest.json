@@ -1,0 +1,9 @@
+{
+  "name": "KæresteTaxa",
+  "short_name": "KæresteTaxa",
+  "start_url": "/K-resteTaxa-3.0/?role=chauffoer",
+  "scope": "/K-resteTaxa-3.0/",
+  "display": "standalone",
+  "background_color": "#060914",
+  "theme_color": "#070b19"
+}
