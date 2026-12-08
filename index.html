@@ -219,6 +219,10 @@
       color: #f9a8d4;
     }
 
+    .active-rides-wrap {
+      margin-top: 16px;
+    }
+
     .ride-item {
       background: rgba(10, 14, 30, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -326,10 +330,15 @@
           <button type="submit" class="call-btn" id="callDriverBtn">Tilkald min chauffør nu</button>
         </form>
         <div id="passengerStatus" class="status-box"></div>
+
+        <div class="active-rides-wrap" id="passengerRidesWrap">
+          <h2 class="section-title">Aktiv tur</h2>
+          <div id="passengerRidesList" class="empty-msg">Ingen aktive ture.</div>
+        </div>
       </div>
 
       <div id="driverSection" class="hidden">
-        <h2 class="section-title">Ture</h2>
+        <h2 class="section-title">Aktive ture</h2>
         <div id="driverRidesList" class="empty-msg">Indlæser ture...</div>
       </div>
     </div>
@@ -343,6 +352,7 @@
       collection,
       addDoc,
       updateDoc,
+      deleteDoc,
       doc,
       onSnapshot,
       query,
@@ -354,6 +364,7 @@
     const NTFY_URL = "https://ntfy.sh/kaerestetaxa-nicolas-8492";
     const DIRECT_NTFY_FALLBACK = true;
     const ROLE_STORAGE_KEY = "kaerestetaxa_locked_role";
+    const ACTIVE_RIDE_STORAGE_KEY = "kaerestetaxa_active_ride_id";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCYeMU17BdDCddpw-wbSQTNDkArnLVThdw",
@@ -367,8 +378,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    let unsubscribe = null;
-    let localRides = JSON.parse(localStorage.getItem("kaerestetaxa_local_rides") || "[]");
+    let activePassengerRideId = localStorage.getItem(ACTIVE_RIDE_STORAGE_KEY) || "";
 
     // Låst rolle ud fra URL-parameter (?role=driver) og gemt i localStorage uden UI-skifteknapper
     const params = new URLSearchParams(window.location.search);
@@ -385,6 +395,7 @@
     const driverSection = document.getElementById("driverSection");
     const rolePill = document.getElementById("rolePill");
     const driverRidesList = document.getElementById("driverRidesList");
+    const passengerRidesList = document.getElementById("passengerRidesList");
 
     rolePill.textContent = isDriver ? "Chauffør" : "Passager";
     rolePill.classList.toggle("driver", isDriver);
@@ -481,35 +492,21 @@
         .replaceAll('"', "&quot;");
     }
 
-    function saveLocalRides() {
-      localStorage.setItem("kaerestetaxa_local_rides", JSON.stringify(localRides));
-    }
-
     async function changeRideStatus(rideId, nextStatus, lat, lng) {
-      if (db && !rideId.startsWith("local_")) {
-        const patch = { status: nextStatus };
-        if (typeof lat === "number" && typeof lng === "number") {
-          patch.driverLat = lat;
-          patch.driverLng = lng;
-        }
-        await updateDoc(doc(db, "rides", rideId), patch);
-      } else {
-        localRides = localRides.map((r) =>
-          r.id === rideId
-            ? {
-                ...r,
-                status: nextStatus,
-                driverLat: typeof lat === "number" ? lat : r.driverLat,
-                driverLng: typeof lng === "number" ? lng : r.driverLng
-              }
-            : r
-        );
-        saveLocalRides();
-        renderRidesArray(localRides);
+      const rideRef = doc(db, "rides", rideId);
+      if (nextStatus === "completed") {
+        await deleteDoc(rideRef);
+        return;
       }
+      const patch = { status: nextStatus };
+      if (typeof lat === "number" && typeof lng === "number") {
+        patch.driverLat = lat;
+        patch.driverLng = lng;
+      }
+      await updateDoc(rideRef, patch);
     }
 
-    function renderRidesArray(rides) {
+    function renderDriverRides(rides) {
       const visible = rides.filter((r) => r.status !== "completed");
       if (visible.length === 0) {
         driverRidesList.innerHTML = '<div class="empty-msg">Ingen aktive ture.</div>';
@@ -575,22 +572,76 @@
       });
     }
 
-    if (isDriver) {
-      const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
-      unsubscribe = onSnapshot(
-        q,
-        (snap) => {
-          const docs = [];
-          snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
-          renderRidesArray(docs);
-        },
-        (err) => {
-          console.error("Firestore fejl:", err);
-          driverRidesList.innerHTML =
-            '<div class="empty-msg">Kunne ikke hente ture fra Firestore. Tjek Firestore-reglerne.</div>';
-        }
+    function renderPassengerRides(rides) {
+      const activeForPassenger = rides.filter(
+        (r) => r.status !== "completed" && (!activePassengerRideId || r.id === activePassengerRideId)
       );
+
+      if (activePassengerRideId && activeForPassenger.length === 0) {
+        activePassengerRideId = "";
+        localStorage.removeItem(ACTIVE_RIDE_STORAGE_KEY);
+      }
+
+      if (activeForPassenger.length === 0) {
+        passengerRidesList.innerHTML = '<div class="empty-msg">Ingen aktive ture.</div>';
+        return;
+      }
+
+      passengerRidesList.innerHTML = activeForPassenger
+        .map((ride) => {
+          const st = ride.status || "requested";
+          return `
+            <div class="ride-item">
+              <div class="ride-top">
+                <span class="badge-status ${escapeHtml(st)}">${escapeHtml(st)}</span>
+              </div>
+              <div class="ride-addr">Afhentning: ${escapeHtml(ride.pickup || "Ukendt")}</div>
+              <div class="ride-sub">
+                ${ride.destination ? `Destination: ${escapeHtml(ride.destination)}<br>` : ""}
+                ${ride.note ? `Besked: ${escapeHtml(ride.note)}` : ""}
+              </div>
+              <div class="btn-row">
+                <button type="button" class="act-btn btn-green" data-action="complete" data-id="${escapeHtml(ride.id)}">Afslut tur</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      passengerRidesList.querySelectorAll('[data-action="complete"]').forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-id");
+          await changeRideStatus(id, "completed");
+          if (id === activePassengerRideId) {
+            activePassengerRideId = "";
+            localStorage.removeItem(ACTIVE_RIDE_STORAGE_KEY);
+          }
+        });
+      });
     }
+
+    const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
+    onSnapshot(
+      q,
+      (snap) => {
+        const docs = [];
+        snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
+        if (isDriver) {
+          renderDriverRides(docs);
+        } else {
+          renderPassengerRides(docs);
+        }
+      },
+      (err) => {
+        console.error("Firestore fejl:", err);
+        const errMsg = '<div class="empty-msg">Kunne ikke hente ture fra Firestore.</div>';
+        if (isDriver) {
+          driverRidesList.innerHTML = errMsg;
+        } else {
+          passengerRidesList.innerHTML = errMsg;
+        }
+      }
+    );
 
     async function sendNotifications(ridePayload) {
       const summaryText =
@@ -655,10 +706,12 @@
         };
 
         try {
-          await addDoc(collection(db, "rides"), {
+          const created = await addDoc(collection(db, "rides"), {
             ...ridePayload,
             createdAt: serverTimestamp()
           });
+          activePassengerRideId = created.id;
+          localStorage.setItem(ACTIVE_RIDE_STORAGE_KEY, created.id);
 
           await sendNotifications(ridePayload);
           showPassengerStatus("Sendt! Din chauffør får besked nu.", false);
